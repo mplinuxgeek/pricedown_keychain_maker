@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricedown Keychain Maker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <aside class="panel">
+      <header class="brand">
+        <h1>Pricedown Keychain</h1>
+        <p>Name, wanted stars, three-colour print.</p>
+      </header>
+
+      <div id="controls"></div>
+
+      <details>
+        <summary>Font</summary>
+        <div class="fields">
+          <p class="font-current">Current: <strong id="font-status">loading…</strong></p>
+          <label class="file-btn">Load .otf / .ttf / .woff
+            <input id="font-file" type="file" accept=".otf,.ttf,.woff,font/otf,font/ttf,font/woff">
+          </label>
+          <button id="font-default" type="button" class="link">Use built-in Pricedown</button>
+        </div>
+      </details>
+
+      <section class="export">
+        <button id="export-3mf" type="button" class="primary">Download 3MF (multi-colour)</button>
+        <div class="stl-row">
+          <span>STL parts:</span>
+          <button id="export-black" type="button">Black</button>
+          <button id="export-white" type="button">White</button>
+          <button id="export-yellow" type="button">Yellow</button>
+        </div>
+        <button id="copy-link" type="button">Copy share link</button>
+        <button id="reset" type="button" class="link">Reset all settings</button>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div id="view"></div>
+      <div class="hud">
+        <span id="info">Building…</span>
+        <button id="frame" type="button">Recenter</button>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

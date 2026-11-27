@@ -262,7 +262,7 @@ export function buildKeychain(font, p) {
     { part: 'black',  z0: 0,       h: p.base_h,   paths: diff(union(outline(outlineTotal), tab), hole) },
     { part: 'white',  z0: zWhite,  h: p.white_h,  paths: outline(p.inline_w + p.white_w) },
     { part: 'black',  z0: zInline, h: p.inline_h, paths: outline(p.inline_w, gapR * 0.4) },
-    { part: 'white',  z0: zTop,    h: p.top_h,    paths: diff(name, offset(stars, EPS, false)) },
+    { part: 'white',  z0: zTop,    h: p.top_h,    paths: diff(name, offset(stars, Math.max(p.inline_w, EPS))) },
     { part: 'yellow', z0: zTop,    h: p.top_h,    paths: stars },
   ].filter((l) => l.h > 0 && l.paths.length);
 

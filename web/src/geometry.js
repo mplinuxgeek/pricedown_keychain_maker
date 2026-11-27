@@ -118,18 +118,68 @@ function capHeight(font) {
   return bb.y2 - bb.y1 || font.unitsPerEm * 0.7;
 }
 
+// Horizontal ink profile of polygons: for each band of height bandH starting
+// at y0, the min (left) and max (right) x of any edge inside that band.
+function inkProfile(polys, y0, bandH, bands) {
+  const L = new Array(bands).fill(Infinity), R = new Array(bands).fill(-Infinity);
+  for (const poly of polys) {
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
+      const lo = Math.min(ay, by), hi = Math.max(ay, by);
+      const b0 = Math.max(0, Math.floor((lo - y0) / bandH));
+      const b1 = Math.min(bands - 1, Math.floor((hi - y0) / bandH));
+      for (let b = b0; b <= b1; b++) {
+        // clip edge to band [ya, yb] and take x at the clipped ends
+        const ya = Math.max(lo, y0 + b * bandH), yb = Math.min(hi, y0 + (b + 1) * bandH);
+        for (const yy of [ya, yb]) {
+          const x = by === ay ? (yy === ay ? Math.min(ax, bx) : ax) : ax + ((yy - ay) / (by - ay)) * (bx - ax);
+          const x2 = by === ay ? Math.max(ax, bx) : x;
+          if (x < L[b]) L[b] = x;
+          if (x2 > R[b]) R[b] = x2;
+        }
+      }
+    }
+  }
+  return { L, R };
+}
+
 // Name laid out left-aligned on baseline y = 0. text_size = cap height in mm.
-function textPaths(font, str, size, spacing) {
+// Letters advance by (advance * spacing + kerning); then any letter whose ink
+// comes closer than minGap mm to the letters before it is pushed right.
+function textPaths(font, str, size, spacing, minGap) {
   if (!str) return [];
   const fontSize = (size / capHeight(font)) * font.unitsPerEm; // mm per em
   const unit = fontSize / font.unitsPerEm;
   const glyphs = font.stringToGlyphs(str);
+
+  const y0 = Math.min(font.descender, -0.3 * font.unitsPerEm) * unit;
+  const y1 = Math.max(font.ascender, font.unitsPerEm) * unit;
+  const bandH = Math.max(0.05, Math.min(0.25, minGap / 2 || 0.25));
+  const bands = Math.ceil((y1 - y0) / bandH);
+  const reach = minGap > 0 ? Math.ceil(minGap / bandH) : 0; // vertical neighbourhood
+  const accR = new Array(bands).fill(-Infinity);
+
   const polys = [];
-  let x = 0;
+  let pen = 0;
   glyphs.forEach((g, i) => {
-    polys.push(...flattenPath(g.getPath(x, 0, fontSize)));
-    x += (g.advanceWidth || 0) * unit * spacing;
-    if (i < glyphs.length - 1) x += font.getKerningValue(g, glyphs[i + 1]) * unit;
+    const gp = flattenPath(g.getPath(0, 0, fontSize));
+    let x = pen;
+    if (gp.length && minGap > 0) {
+      const { L, R } = inkProfile(gp, y0, bandH, bands);
+      for (let b = 0; b < bands; b++) {
+        if (L[b] === Infinity) continue;
+        for (let n = Math.max(0, b - reach); n <= Math.min(bands - 1, b + reach); n++) {
+          if (accR[n] === -Infinity) continue;
+          const dy = Math.max(0, Math.abs(n - b) - 1) * bandH;
+          const need = Math.sqrt(Math.max(0, minGap * minGap - dy * dy));
+          x = Math.max(x, accR[n] + need - L[b]);
+        }
+      }
+      for (let b = 0; b < bands; b++) if (R[b] > -Infinity) accR[b] = Math.max(accR[b], x + R[b]);
+    }
+    for (const poly of gp) polys.push(poly.map(([px, py]) => [px + x, py]));
+    pen = x + (g.advanceWidth || 0) * unit * spacing;
+    if (i < glyphs.length - 1) pen += font.getKerningValue(g, glyphs[i + 1]) * unit;
   });
   return union(polys.map(toInt));
 }
@@ -161,7 +211,7 @@ export function buildKeychain(font, p) {
   const rowLeft = p.star_x - p.star_size / 2;
   const rowW = p.star_count > 0 ? (p.star_count - 1) * p.star_pitch + p.star_size : 0;
 
-  let name = font ? textPaths(font, p.name, p.text_size, p.text_spacing) : [];
+  let name = font ? textPaths(font, p.name, p.text_size, p.text_spacing, p.min_gap) : [];
   let textW = 0, scaled = false, textScale = 1;
   if (name.length) {
     const b = bounds(name);

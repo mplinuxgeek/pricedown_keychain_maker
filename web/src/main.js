@@ -12,6 +12,7 @@ const GROUPS = [
     { key: 'name', label: 'Name', type: 'text', value: 'Daniel' },
     { key: 'text_size', label: 'Letter height', unit: 'mm', min: 4, max: 40, step: 0.5, value: 16 },
     { key: 'text_spacing', label: 'Letter spacing', unit: '×', min: 0.7, max: 1.3, step: 0.01, value: 0.95 },
+    { key: 'min_gap', label: 'Min letter gap', unit: 'mm', min: 0, max: 3, step: 0.1, value: 1.2 },
     { key: 'fit_text', label: 'Fit to stars', type: 'select', value: 'grow',
       options: [['grow', 'Grow short names'], ['always', 'Always match width'], ['off', 'Off']] },
   ]],

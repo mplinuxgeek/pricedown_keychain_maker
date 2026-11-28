@@ -7,7 +7,7 @@
   --muted: #a79fb3;
   --accent: #f5c800;
   --accent-ink: #1a1500;
-  --stage: radial-gradient(ellipse at 50% 30%, #4a2f5e 0%, #2a1d36 45%, #16131c 100%);
+  --stage: radial-gradient(farthest-corner circle at 50% 50%, #FDC48E 0%, #FABB88 20%, #F4AA99 40%, #EE979F 60%, #D787A9 80%, #AE7CAF 100%);
   color-scheme: dark;
 }
 

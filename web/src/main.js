@@ -36,10 +36,10 @@ const GROUPS = [
     { key: 'contour_close', label: 'Gap fill (contour)', unit: 'mm', min: 0, max: 2, step: 0.1, value: 0.4 },
   ]],
   ['Layer heights', [
-    { key: 'base_h', label: 'Black base', unit: 'mm', min: 0.4, max: 6, step: 0.1, value: 2.0 },
-    { key: 'white_h', label: 'White border', unit: 'mm', min: 0, max: 3, step: 0.1, value: 0.6 },
+    { key: 'base_h', label: 'Black base', unit: 'mm', min: 0.4, max: 6, step: 0.1, value: 3.0 },
+    { key: 'white_h', label: 'White border', unit: 'mm', min: 0, max: 3, step: 0.1, value: 1.0 },
     { key: 'inline_h', label: 'Inner black', unit: 'mm', min: 0, max: 3, step: 0.1, value: 0.6 },
-    { key: 'top_h', label: 'Text + stars', unit: 'mm', min: 0.2, max: 3, step: 0.1, value: 0.8 },
+    { key: 'top_h', label: 'Text + stars', unit: 'mm', min: 0.2, max: 3, step: 0.1, value: 2.0 },
   ]],
   ['Key ring', [
     { key: 'ring_enable', label: 'Enabled', type: 'checkbox', value: true },
@@ -57,7 +57,7 @@ const GROUPS = [
 ];
 
 const FIELDS = GROUPS.flatMap(([, f]) => f);
-const STORE_KEY = 'pricedown-keychain-params-v2';
+const STORE_KEY = 'pricedown-keychain-params-v3';
 const params = Object.fromEntries(FIELDS.map((f) => [f.key, f.value]));
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');

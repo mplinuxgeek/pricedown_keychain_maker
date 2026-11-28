@@ -92,6 +92,17 @@ button.link { background: none; border: none; padding: 4px 0; color: var(--muted
 .stl-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .stl-row span { color: var(--muted); margin-right: 2px; }
 
+.support {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(245, 200, 0, .07);
+}
+.support p { margin: 0 0 8px; color: var(--text); }
+.support a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.support a:hover { text-decoration: underline; }
+
 .stage { position: relative; background: var(--stage); min-height: 0; }
 #view { position: absolute; inset: 0; }
 #view canvas { display: block; width: 100%; height: 100%; }

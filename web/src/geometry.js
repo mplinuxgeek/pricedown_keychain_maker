@@ -239,12 +239,24 @@ export function buildKeychain(font, p) {
 
   const outlineTotal = p.inline_w + p.white_w + p.outer_w;
 
-  // key ring: U-shaped tab, hole fully outside the outline
+  // key ring: U-shaped tab, hole fully outside the outline.
+  // Placed against the body's actual left edge at the ring's height, so names
+  // whose first letter is not flush left (e.g. "J") still get a joined tab.
+  const base = outline(outlineTotal);
   let tab = [], hole = [];
-  const ringX = -(outlineTotal + p.ring_gap + p.hole_d / 2);
   const ringY = p.ring_y * textScale; // follow the name when it is scaled
-  if (p.ring_enable) {
-    const xIn = -outlineTotal + p.ring_merge;
+  if (p.ring_enable && base.length) {
+    const bandH = 0.25;
+    const y0 = ringY - p.ring_d / 2;
+    const bands = Math.max(1, Math.ceil(p.ring_d / bandH));
+    const mm = base.map((path) => path.map((q) => [q.X / SCALE, q.Y / SCALE]));
+    const { L } = inkProfile(mm, y0, bandH, bands);
+    const rows = L.filter((x) => x < Infinity);
+    const b = bounds(base);
+    const edgeMin = rows.length ? Math.min(...rows) : b.minX / SCALE; // hole clearance
+    const edgeMax = rows.length ? Math.max(...rows) : b.minX / SCALE; // tab reach
+    const ringX = edgeMin - p.ring_gap - p.hole_d / 2;
+    const xIn = Math.max(edgeMax, edgeMin) + p.ring_merge;
     const hull = convexHull([
       ...circle(ringX, ringY, p.ring_d),
       [xIn, ringY - p.ring_d / 2],
@@ -259,7 +271,7 @@ export function buildKeychain(font, p) {
   const zTop = zInline + p.inline_h;
 
   const layers = [
-    { part: 'black',  z0: 0,       h: p.base_h,   paths: diff(union(outline(outlineTotal), tab), hole) },
+    { part: 'black',  z0: 0,       h: p.base_h,   paths: diff(union(base, tab), hole) },
     { part: 'white',  z0: zWhite,  h: p.white_h,  paths: outline(p.inline_w + p.white_w) },
     { part: 'black',  z0: zInline, h: p.inline_h, paths: outline(p.inline_w, gapR * 0.4) },
     { part: 'white',  z0: zTop,    h: p.top_h,    paths: diff(name, offset(stars, Math.max(p.inline_w, EPS))) },

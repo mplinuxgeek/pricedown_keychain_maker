@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- wanted star in keychain layers: outer black, white border, black inline, yellow -->
+  <g stroke-linejoin="round">
+    <path d="M16.00,7.60 L18.82,13.32 L25.13,14.23 L20.57,18.68 L21.64,24.97 L16.00,22.00 L10.36,24.97 L11.43,18.68 L6.87,14.23 L13.18,13.32Z" fill="#151515" stroke="#151515" stroke-width="9.5"/>
+    <path d="M16.00,7.60 L18.82,13.32 L25.13,14.23 L20.57,18.68 L21.64,24.97 L16.00,22.00 L10.36,24.97 L11.43,18.68 L6.87,14.23 L13.18,13.32Z" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="6"/>
+    <path d="M16.00,7.60 L18.82,13.32 L25.13,14.23 L20.57,18.68 L21.64,24.97 L16.00,22.00 L10.36,24.97 L11.43,18.68 L6.87,14.23 L13.18,13.32Z" fill="#151515" stroke="#151515" stroke-width="3"/>
+    <path d="M16.00,7.60 L18.82,13.32 L25.13,14.23 L20.57,18.68 L21.64,24.97 L16.00,22.00 L10.36,24.97 L11.43,18.68 L6.87,14.23 L13.18,13.32Z" fill="#f5c800" stroke="#f5c800" stroke-width="1"/>
+  </g>
+</svg>

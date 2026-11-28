@@ -186,51 +186,78 @@ function textPaths(font, str, size, spacing, minGap) {
 
 // ---------- stars ----------
 
-function starPaths(p) {
+// Star row: `count` stars of diameter `size`, first centre at (x0, cy).
+function starPaths(p, x0, cy, size, pitch, round) {
   const out = [];
-  const ro = p.star_size / 2, ri = ro * 0.5;
+  const ro = size / 2, ri = ro * 0.5;
+  const rot = (p.star_tilt * Math.PI) / 180;
   for (let s = 0; s < p.star_count; s++) {
-    const cx = p.star_x + s * p.star_pitch, cy = p.star_y;
-    const rot = (p.star_tilt * Math.PI) / 180;
+    const cx = x0 + s * pitch;
     const pts = [];
     for (let i = 0; i < 10; i++) {
       const r = i % 2 === 0 ? ro : ri;
       const a = Math.PI / 2 + (i * Math.PI) / 5 + rot;
       pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
     }
-    out.push(...offset(offset([toInt(pts)], -p.star_round, false), p.star_round, true));
+    out.push(...offset(offset([toInt(pts)], -round, false), round, true));
   }
   return union(out);
+}
+
+// Scale factors for name (st) and star row (ss) so their widths match.
+//   balance: split the correction between both, each within +-limit, so
+//            neither the letters nor the stars change size by much
+//   grow:    scale the name up (only) to the row width
+//   always:  scale the name to exactly the row width
+//   off:     no scaling
+// Whatever mismatch is left is handled by centring the narrower one.
+function fitScales(mode, textW, rowW, limit) {
+  if (!(textW > 0 && rowW > 0)) return { st: 1, ss: 1 };
+  const r = textW / rowW;
+  if (mode === 'always') return { st: 1 / r, ss: 1 };
+  if (mode === 'grow') return { st: r < 1 ? 1 / r : 1, ss: 1 };
+  if (mode !== 'balance') return { st: 1, ss: 1 };
+  const lo = 1 - limit, hi = 1 + limit;
+  const clamp = (v) => Math.min(hi, Math.max(lo, v));
+  // meet in the middle (geometric mean), then let the other side take the rest
+  let ss = clamp(Math.sqrt(r));
+  let st = clamp((ss * rowW) / textW);
+  ss = clamp((st * textW) / rowW);
+  return { st, ss };
 }
 
 // ---------- full design ----------
 
 // Returns { layers: [{part, z0, h, paths}], info }
 export function buildKeychain(font, p) {
-  // star row extent
-  const rowLeft = p.star_x - p.star_size / 2;
-  const rowW = p.star_count > 0 ? (p.star_count - 1) * p.star_pitch + p.star_size : 0;
+  const natRowW = p.star_count > 0 ? (p.star_count - 1) * p.star_pitch + p.star_size : 0;
 
   let name = font ? textPaths(font, p.name, p.text_size, p.text_spacing, p.min_gap) : [];
-  let textW = 0, scaled = false, textScale = 1;
-  if (name.length) {
-    const b = bounds(name);
-    textW = (b.maxX - b.minX) / SCALE;
-    const doFit = rowW > 0 && (p.fit_text === 'always' || (p.fit_text === 'grow' && textW < rowW));
-    if (doFit) {
-      // align ink to star row left edge, then scale uniformly to row width
-      const s = rowW / textW;
-      const dx = rowLeft * SCALE;
-      name = name.map((path) => path.map((q) => ({
-        X: Math.round((q.X - b.minX) * s + dx),
-        Y: Math.round(q.Y * s),
-      })));
-      scaled = true;
-      textScale = s;
-    }
+  const nb = name.length ? bounds(name) : null;
+  const natTextW = nb ? (nb.maxX - nb.minX) / SCALE : 0;
+
+  const { st, ss } = fitScales(p.fit_text, natTextW, natRowW, (p.fit_limit ?? 25) / 100);
+  const textW = natTextW * st, rowW = natRowW * ss;
+  const width = Math.max(textW, rowW);
+  const textScale = st;
+
+  // name: ink left edge to 0, scale, centre over the row if narrower
+  if (nb) {
+    const dx = ((width - textW) / 2) * SCALE;
+    name = name.map((path) => path.map((q) => ({
+      X: Math.round((q.X - nb.minX) * st + dx),
+      Y: Math.round(q.Y * st),
+    })));
   }
 
-  const stars = p.star_count > 0 ? starPaths(p) : [];
+  // stars: centred under the name; top edge stays where star_y puts it
+  const size = p.star_size * ss;
+  const rowLeft = (width - rowW) / 2 + p.star_offset;
+  const cy = p.star_y + p.star_size / 2 - size / 2;
+  const stars = p.star_count > 0
+    ? starPaths(p, rowLeft + size / 2, cy, size, p.star_pitch * ss, p.star_round * ss)
+    : [];
+  const scaled = Math.abs(st - 1) > 1e-3 || Math.abs(ss - 1) > 1e-3;
   const design = union(name, stars);
 
   const gapR = p.outline_mode === 'filled' ? p.close_r : p.contour_close;
@@ -285,7 +312,7 @@ export function buildKeychain(font, p) {
       width: (all.maxX - all.minX) / SCALE,
       height: (all.maxY - all.minY) / SCALE,
       thickness: zTop + p.top_h,
-      textW, rowW, scaled,
+      textW, rowW, scaled, textScale: st, starScale: ss,
     },
   };
 }

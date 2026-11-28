@@ -13,14 +13,15 @@ const GROUPS = [
     { key: 'text_size', label: 'Letter height', unit: 'mm', min: 4, max: 40, step: 0.5, value: 16 },
     { key: 'text_spacing', label: 'Letter spacing', unit: '×', min: 0.7, max: 1.3, step: 0.01, value: 0.95 },
     { key: 'min_gap', label: 'Min letter gap', unit: 'mm', min: 0, max: 3, step: 0.1, value: 1.2 },
-    { key: 'fit_text', label: 'Fit to stars', type: 'select', value: 'grow',
-      options: [['grow', 'Grow short names'], ['always', 'Always match width'], ['off', 'Off']] },
+    { key: 'fit_text', label: 'Fit name/stars', type: 'select', value: 'balance',
+      options: [['balance', 'Balance sizes'], ['grow', 'Grow short names'], ['always', 'Name = star width'], ['off', 'Off']] },
+    { key: 'fit_limit', label: 'Balance limit', unit: '±%', min: 0, max: 50, step: 1, value: 25 },
   ]],
   ['Stars', [
     { key: 'star_count', label: 'Count', min: 0, max: 10, step: 1, value: 5 },
     { key: 'star_size', label: 'Size', unit: 'mm', min: 4, max: 30, step: 0.5, value: 13 },
     { key: 'star_pitch', label: 'Pitch', unit: 'mm', min: 4, max: 30, step: 0.5, value: 14.5 },
-    { key: 'star_x', label: 'First star X', unit: 'mm', min: -20, max: 40, step: 0.5, value: 8 },
+    { key: 'star_offset', label: 'Row X offset', unit: 'mm', min: -20, max: 20, step: 0.5, value: 0 },
     { key: 'star_y', label: 'Row Y', unit: 'mm', min: -30, max: 0, step: 0.5, value: -9 },
     { key: 'star_tilt', label: 'Tilt', unit: '°', min: -36, max: 36, step: 1, value: 0 },
     { key: 'star_round', label: 'Corner rounding', unit: 'mm', min: 0, max: 2, step: 0.1, value: 0.8 },
@@ -56,7 +57,7 @@ const GROUPS = [
 ];
 
 const FIELDS = GROUPS.flatMap(([, f]) => f);
-const STORE_KEY = 'pricedown-keychain-params-v1';
+const STORE_KEY = 'pricedown-keychain-params-v2';
 const params = Object.fromEntries(FIELDS.map((f) => [f.key, f.value]));
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
@@ -301,7 +302,8 @@ function build() {
     for (const p of PARTS) if (partGeoms[p]) group.add(new THREE.Mesh(partGeoms[p], materials[p]));
     const ms = Math.round(performance.now() - t0);
     info.textContent = `${meta.width.toFixed(1)} × ${meta.height.toFixed(1)} × ${meta.thickness.toFixed(1)} mm`
-      + (meta.scaled ? ' · name scaled to star row' : '') + ` · ${ms} ms`;
+      + (meta.scaled ? ` · name ${Math.round(meta.textScale * 100)}%, stars ${Math.round(meta.starScale * 100)}%` : '')
+      + ` · ${ms} ms`;
     if (!framed) { frame(); framed = true; }
   } catch (e) {
     console.error(e);

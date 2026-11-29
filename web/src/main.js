@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import opentype from 'opentype.js';
 import defaultFontData from '../../Pricedown Bl.otf';
 import { buildKeychain } from './geometry.js';
@@ -9,7 +10,7 @@ import { buildPartGeometries, toSTL, to3MF, PARTS } from './mesh.js';
 
 const GROUPS = [
   ['Text', [
-    { key: 'name', label: 'Name', type: 'text', value: 'Daniel' },
+    { key: 'name', label: 'Names', type: 'text', value: 'Daniel' },
     { key: 'text_size', label: 'Letter height', unit: 'mm', min: 4, max: 40, step: 0.5, value: 16 },
     { key: 'text_spacing', label: 'Letter spacing', unit: '×', min: 0.7, max: 1.3, step: 0.01, value: 0.95 },
     { key: 'min_gap', label: 'Min letter gap', unit: 'mm', min: 0, max: 3, step: 0.1, value: 1.2 },
@@ -62,6 +63,7 @@ const params = Object.fromEntries(FIELDS.map((f) => [f.key, f.value]));
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
   for (const f of FIELDS) if (f.key in saved && typeof saved[f.key] === typeof f.value) params[f.key] = saved[f.key];
+  params.name = cleanNames(params.name);
 } catch { /* storage unavailable */ }
 
 // URL query parameters override saved settings, so a shared link opens
@@ -74,8 +76,18 @@ function parseField(f, raw) {
   if (typeof f.value === 'boolean') return raw === '1' || raw === 'true';
   if (f.type === 'select') return f.options.some(([v]) => v === raw) ? raw : undefined;
   if (f.type === 'color') return /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : undefined;
-  return raw.slice(0, 24);
+  return cleanNames(raw);
 }
+
+// One keychain per line: max MAX_NAMES lines of MAX_CHARS characters.
+const MAX_NAMES = 30, MAX_CHARS = 24;
+function cleanNames(raw) {
+  return String(raw).replace(/\r/g, '').split('\n').slice(0, MAX_NAMES).map((l) => l.slice(0, MAX_CHARS)).join('\n');
+}
+const nameList = () => {
+  const l = params.name.split('\n').map((s) => s.trim()).filter(Boolean);
+  return l.length ? l : [''];
+};
 
 const query = new URLSearchParams(location.search);
 for (const f of FIELDS) {
@@ -134,11 +146,24 @@ for (const [title, fields] of GROUPS) {
       el.value = params[f.key];
       el.addEventListener('change', () => set(f.key, el.value));
       row.append(el);
-    } else if (f.type === 'checkbox' || f.type === 'color' || f.type === 'text') {
+    } else if (f.type === 'text') {
+      el = document.createElement('textarea');
+      el.className = 'names';
+      el.rows = 3; el.spellcheck = false;
+      el.placeholder = 'One name per line';
+      el.value = params[f.key];
+      const fit = () => { el.rows = Math.min(10, Math.max(3, el.value.split('\n').length + 1)); };
+      fit();
+      el.addEventListener('input', () => { fit(); set(f.key, cleanNames(el.value)); });
+      row.append(el);
+      const hint = document.createElement('span');
+      hint.className = 'field-hint';
+      hint.textContent = 'One keychain per line, all exported on one plate.';
+      row.append(hint);
+    } else if (f.type === 'checkbox' || f.type === 'color') {
       el = document.createElement('input');
       el.type = f.type;
       if (f.type === 'checkbox') el.checked = params[f.key]; else el.value = params[f.key];
-      if (f.type === 'text') { el.maxLength = 24; el.spellcheck = false; }
       el.addEventListener('input', () => set(f.key, f.type === 'checkbox' ? el.checked : el.value));
       row.append(el);
     } else {
@@ -252,8 +277,9 @@ applyColors();
 
 const group = new THREE.Group();
 scene.add(group);
-let partGeoms = {};
-let framed = false;
+let partGeoms = {};   // merged per colour across all keychains (preview, STL)
+let items = [];       // [{ name, parts }] per keychain, positioned on the plate (3MF)
+let framedKey = '';
 
 function resize() {
   const { clientWidth: w, clientHeight: h } = view;
@@ -295,20 +321,70 @@ function build() {
   if (!font) return;
   const t0 = performance.now();
   try {
-    const { layers, info: meta } = buildKeychain(font, params);
+    const names = nameList();
+    const built = names.map((name) => {
+      const { layers, info: meta } = buildKeychain(font, { ...params, name });
+      const parts = buildPartGeometries(layers);
+      const box = new THREE.Box3();
+      for (const g of Object.values(parts)) if (g) { g.computeBoundingBox(); box.union(g.boundingBox); }
+      return { name, parts, box, meta };
+    });
+    const plate = layoutPlate(built);
+    for (const it of items) for (const g of Object.values(it.parts)) g && g.dispose();
     for (const g of Object.values(partGeoms)) g && g.dispose();
     group.clear();
-    partGeoms = buildPartGeometries(layers);
-    for (const p of PARTS) if (partGeoms[p]) group.add(new THREE.Mesh(partGeoms[p], materials[p]));
+    items = built.map(({ name, parts }) => ({ name, parts }));
+    partGeoms = {};
+    for (const p of PARTS) {
+      const gs = items.map((it) => it.parts[p]).filter(Boolean);
+      partGeoms[p] = gs.length ? (gs.length === 1 ? gs[0].clone() : mergeGeometries(gs, false)) : null;
+      if (partGeoms[p]) group.add(new THREE.Mesh(partGeoms[p], materials[p]));
+    }
     const ms = Math.round(performance.now() - t0);
-    info.textContent = `${meta.width.toFixed(1)} × ${meta.height.toFixed(1)} × ${meta.thickness.toFixed(1)} mm`
-      + (meta.scaled ? ` · name ${Math.round(meta.textScale * 100)}%, stars ${Math.round(meta.starScale * 100)}%` : '')
-      + ` · ${ms} ms`;
-    if (!framed) { frame(); framed = true; }
+    if (built.length === 1) {
+      const meta = built[0].meta;
+      info.textContent = `${meta.width.toFixed(1)} × ${meta.height.toFixed(1)} × ${meta.thickness.toFixed(1)} mm`
+        + (meta.scaled ? ` · name ${Math.round(meta.textScale * 100)}%, stars ${Math.round(meta.starScale * 100)}%` : '')
+        + ` · ${ms} ms`;
+    } else {
+      info.textContent = `${built.length} keychains · plate ${plate.w.toFixed(0)} × ${plate.h.toFixed(0)} mm`
+        + (plate.w > PLATE || plate.h > PLATE ? ` (over ${PLATE} mm!)` : '') + ` · ${ms} ms`;
+    }
+    const key = String(built.length);
+    if (framedKey !== key) { frame(); framedKey = key; }
   } catch (e) {
     console.error(e);
     info.textContent = 'Error: ' + e.message;
   }
+}
+
+// Shelf-pack keychains into rows no wider than PLATE, each row centred,
+// whole layout centred on the origin. Moves the geometries in place.
+const PLATE = 250, PLATE_GAP = 4;
+function layoutPlate(built) {
+  const rows = [];
+  let row = null;
+  for (const b of built) {
+    const w = b.box.max.x - b.box.min.x;
+    if (!row || (row.items.length && row.w + PLATE_GAP + w > PLATE)) rows.push(row = { items: [], w: 0, h: 0 });
+    row.w += (row.items.length ? PLATE_GAP : 0) + w;
+    row.h = Math.max(row.h, b.box.max.y - b.box.min.y);
+    row.items.push(b);
+  }
+  const totalH = rows.reduce((s, r) => s + r.h, 0) + PLATE_GAP * (rows.length - 1);
+  const maxW = Math.max(...rows.map((r) => r.w));
+  let y = totalH / 2;
+  for (const r of rows) {
+    let x = -r.w / 2;
+    for (const b of r.items) {
+      const w = b.box.max.x - b.box.min.x, h = b.box.max.y - b.box.min.y;
+      const dx = x - b.box.min.x, dy = y - (r.h - h) / 2 - b.box.max.y;
+      for (const g of Object.values(b.parts)) if (g) g.translate(dx, dy, 0);
+      x += w + PLATE_GAP;
+    }
+    y -= r.h + PLATE_GAP;
+  }
+  return { w: maxW, h: totalH };
 }
 
 // ---------- export ----------
@@ -321,11 +397,15 @@ function download(data, filename, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const baseName = () => 'keychain_' + (params.name.trim().replace(/[^\w-]+/g, '_') || 'blank');
+const baseName = () => {
+  const n = nameList();
+  const s = n.length > 1 ? `${n[0]}_and_${n.length - 1}_more` : n[0];
+  return 'keychain_' + (s.trim().replace(/[^\w-]+/g, '_') || 'blank');
+};
 
 $('#export-3mf').addEventListener('click', () => {
   const colors = Object.fromEntries(PARTS.map((p) => [p, params['color_' + p]]));
-  download(to3MF(partGeoms, colors, params.name), baseName() + '.3mf', 'model/3mf');
+  download(to3MF(items, colors), baseName() + '.3mf', 'model/3mf');
 });
 for (const p of PARTS) {
   $('#export-' + p).addEventListener('click', () => {

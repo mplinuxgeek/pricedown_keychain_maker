@@ -83,19 +83,28 @@ function meshXML(geom) {
 
 const hex = (c) => c.replace('#', '').toUpperCase().padEnd(6, '0') + 'FF';
 
-export function to3MF(parts, colors, name) {
-  const present = PARTS.filter((p) => parts[p]);
+// items: [{ name, parts: {black, white, yellow} }], already positioned.
+// Each keychain becomes its own multi-part object so slicers keep them separate.
+export function to3MF(items, colors) {
+  const present = PARTS.filter((p) => items.some((it) => it.parts[p]));
   const mats = present.map((p) => `<base name="${p}" displaycolor="#${hex(colors[p])}"/>`).join('');
-  const objects = present.map((p, i) =>
-    `<object id="${i + 2}" type="model" name="${p}" pid="1" pindex="${i}">${meshXML(parts[p])}</object>`).join('');
-  const compId = present.length + 2;
-  const comps = present.map((_, i) => `<component objectid="${i + 2}"/>`).join('');
-  const safe = (name || 'keychain').replace(/[<>&"]/g, '');
+  let id = 2;
+  const objects = [], builds = [];
+  for (const it of items) {
+    const comps = [];
+    for (const p of present) {
+      if (!it.parts[p]) continue;
+      objects.push(`<object id="${id}" type="model" name="${p}" pid="1" pindex="${present.indexOf(p)}">${meshXML(it.parts[p])}</object>`);
+      comps.push(`<component objectid="${id++}"/>`);
+    }
+    const safe = (it.name || 'keychain').replace(/[<>&"']/g, '');
+    objects.push(`<object id="${id}" type="model" name="${safe}"><components>${comps.join('')}</components></object>`);
+    builds.push(`<item objectid="${id++}"/>`);
+  }
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
-<resources><basematerials id="1">${mats}</basematerials>${objects}
-<object id="${compId}" type="model" name="${safe}"><components>${comps}</components></object>
-</resources><build><item objectid="${compId}"/></build></model>`;
+<resources><basematerials id="1">${mats}</basematerials>${objects.join('\n')}
+</resources><build>${builds.join('')}</build></model>`;
   return zipSync({
     '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`),

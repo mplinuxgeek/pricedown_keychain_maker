@@ -11,6 +11,7 @@ import { buildPartGeometries, toSTL, to3MF, PARTS } from './mesh.js';
 const GROUPS = [
   ['Text', [
     { key: 'name', label: 'Names', type: 'text', value: 'Daniel' },
+    { key: 'all_caps', label: 'All caps', type: 'checkbox', value: false },
     { key: 'text_size', label: 'Letter height', unit: 'mm', min: 4, max: 40, step: 0.5, value: 16 },
     { key: 'text_spacing', label: 'Letter spacing', unit: '×', min: 0.7, max: 1.3, step: 0.01, value: 0.95 },
     { key: 'min_gap', label: 'Min letter gap', unit: 'mm', min: 0, max: 3, step: 0.1, value: 1.2 },
@@ -85,7 +86,8 @@ function cleanNames(raw) {
   return String(raw).replace(/\r/g, '').split('\n').slice(0, MAX_NAMES).map((l) => l.slice(0, MAX_CHARS)).join('\n');
 }
 const nameList = () => {
-  const l = params.name.split('\n').map((s) => s.trim()).filter(Boolean);
+  const l = params.name.split('\n').map((s) => s.trim()).filter(Boolean)
+    .map((s) => (params.all_caps ? s.toUpperCase() : s));
   return l.length ? l : [''];
 };
 
